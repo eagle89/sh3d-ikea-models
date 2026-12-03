@@ -156,8 +156,6 @@ public final class GlbToObj {
             pw.printf(Locale.US, "vn %.6f %.6f %.6f%n", n[0], n[1], n[2]);
         }
 
-        boolean hasNormals = !m.normals.isEmpty();
-        boolean hasTex = !m.texcoords.isEmpty();
         String currentMaterial = null;
 
         for (FaceGroup fg : m.faceGroups) {
@@ -168,11 +166,17 @@ public final class GlbToObj {
             for (int[] tri : fg.tris) {
                 pw.print("f");
                 for (int idx : tri) {
-                    int v = idx + 1;
-                    if (hasTex && hasNormals) pw.print(" " + v + "/" + v + "/" + v);
-                    else if (hasTex)          pw.print(" " + v + "/" + v);
-                    else if (hasNormals)      pw.print(" " + v + "//" + v);
-                    else                      pw.print(" " + v);
+                    int v = fg.positionBase + idx + 1;
+                    if (fg.texcoordBase >= 0 && fg.normalBase >= 0) {
+                        pw.print(" " + v + "/" + (fg.texcoordBase + idx + 1)
+                                + "/" + (fg.normalBase + idx + 1));
+                    } else if (fg.texcoordBase >= 0) {
+                        pw.print(" " + v + "/" + (fg.texcoordBase + idx + 1));
+                    } else if (fg.normalBase >= 0) {
+                        pw.print(" " + v + "//" + (fg.normalBase + idx + 1));
+                    } else {
+                        pw.print(" " + v);
+                    }
                 }
                 pw.println();
             }
@@ -250,11 +254,15 @@ public final class GlbToObj {
 
             int[] triIndices = expandToTriangles(data.indices, mode);
 
+            if (data.normals != null && data.normals.length != data.positions.length) continue;
+            if (data.uvs != null && data.uvs.length != data.positions.length) continue;
+
             Integer matIdx = optInt(prim.get("material"));
             String matName = out.ensureMaterial(doc, matIdx);
 
             int posBase = out.positions.size();
-
+            int normalBase = data.normals == null ? -1 : out.normals.size();
+            int texcoordBase = data.uvs == null ? -1 : out.texcoords.size();
             for (float[] p : data.positions) {
                 out.positions.add(transformPoint(world, p));
             }
@@ -269,18 +277,12 @@ public final class GlbToObj {
                 }
             }
 
-            // glTF guarantees one accessor per attribute, indexed by vertex,
-            // so positions/normals/uvs must be the same length. If a primitive
-            // breaks that assumption we drop it rather than emit garbage.
-            if (data.normals != null && data.normals.length != data.positions.length) continue;
-            if (data.uvs != null && data.uvs.length != data.positions.length) continue;
-
-            FaceGroup fg = new FaceGroup(matName);
+            FaceGroup fg = new FaceGroup(matName, posBase, texcoordBase, normalBase);
             for (int i = 0; i + 2 < triIndices.length; i += 3) {
                 fg.tris.add(new int[]{
-                        posBase + triIndices[i],
-                        posBase + triIndices[i + 1],
-                        posBase + triIndices[i + 2],
+                        triIndices[i],
+                        triIndices[i + 1],
+                        triIndices[i + 2],
                 });
             }
             out.faceGroups.add(fg);
@@ -575,8 +577,16 @@ public final class GlbToObj {
 
     private static final class FaceGroup {
         final String material;
+        final int positionBase;
+        final int texcoordBase;
+        final int normalBase;
         final List<int[]> tris = new ArrayList<>();
-        FaceGroup(String material) { this.material = material; }
+        FaceGroup(String material, int positionBase, int texcoordBase, int normalBase) {
+            this.material = material;
+            this.positionBase = positionBase;
+            this.texcoordBase = texcoordBase;
+            this.normalBase = normalBase;
+        }
     }
 
     private static final class MaterialOut {

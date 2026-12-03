@@ -28,6 +28,7 @@ public final class IkeaImporter {
     private static final float DEFAULT_SIZE_CM = 50f;
     /** SH3D rejects zero-dimension furniture; clamp small/missing values. */
     private static final float MIN_DIM_CM = 1f;
+    private static final int CACHE_FORMAT_VERSION = 2;
 
     private final IkeaApiClient api;
     private final IkeaCache cache;
@@ -206,12 +207,12 @@ public final class IkeaImporter {
             File f = boundsFile(itemNo);
             if (!f.exists()) return null;
             String[] parts = new String(Files.readAllBytes(f.toPath()), "UTF-8").trim().split("\\s+");
-            if (parts.length != 4) return null;
+            if (parts.length != 5 || Integer.parseInt(parts[0]) != CACHE_FORMAT_VERSION) return null;
             return new Bounds(
-                    Boolean.parseBoolean(parts[0]),
-                    Float.parseFloat(parts[1]),
+                    Boolean.parseBoolean(parts[1]),
                     Float.parseFloat(parts[2]),
-                    Float.parseFloat(parts[3]));
+                    Float.parseFloat(parts[3]),
+                    Float.parseFloat(parts[4]));
         } catch (Exception e) {
             return null;
         }
@@ -220,7 +221,8 @@ public final class IkeaImporter {
     private void writeCachedBounds(String itemNo, Bounds b) {
         try {
             File f = boundsFile(itemNo);
-            String text = b.placeholder + " " + b.widthCm + " " + b.depthCm + " " + b.heightCm;
+            String text = CACHE_FORMAT_VERSION + " " + b.placeholder + " "
+                    + b.widthCm + " " + b.depthCm + " " + b.heightCm;
             IkeaCache.writeAtomically(f, text.getBytes("UTF-8"));
         } catch (Exception ignored) {
             // best effort; we'll rebuild next time

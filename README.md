@@ -90,6 +90,13 @@ items.
 Note: not every IKEA product has a 3D model. If the API reports no model is
 available, the import dialog says so and nothing is added.
 
+If an item is added as a textured box instead of its actual model, the
+plugin could not decode IKEA's 3D data. The dialog reports this after import;
+check `IkeaBrowser/debug.log` for the cause. Install a release built with the
+native library for your platform, or build that library with `make native`
+before packaging locally. Re-import after updating the plugin; outdated
+cached conversions are automatically rebuilt.
+
 ## Troubleshooting
 
 ### "Search failed: cannot resolve host …"

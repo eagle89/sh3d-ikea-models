@@ -409,7 +409,9 @@ public final class IkeaBrowserDialog extends JDialog {
                 try {
                     IkeaImporter.Prepared prepared = get();
                     importer.addToHome(homeController, home, prepared);
-                    statusLabel.setText("Added \"" + p.name + "\" to home.");
+                    statusLabel.setText(prepared.placeholder
+                            ? "Added \"" + p.name + "\" as a placeholder: the 3D model could not be decoded."
+                            : "Added \"" + p.name + "\" to home.");
                 } catch (Exception ex) {
                     Throwable cause = IkeaErrors.rootCause(ex);
                     IkeaLog.error("Import failed for " + p.itemNo + " (" + p.name + ")", cause);
