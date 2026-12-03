@@ -30,6 +30,7 @@ import java.awt.Image;
 import java.awt.event.ActionEvent;
 import java.awt.event.ActionListener;
 import java.io.File;
+import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -50,6 +51,7 @@ public final class IkeaBrowserDialog extends JDialog {
 
     private static final int THUMB_PX = 160;
     private static final int COLUMNS = 3;
+    private static final int RESULTS_PER_PAGE = 24;
 
     private final Home home;
     private final HomeController homeController;
@@ -64,9 +66,16 @@ public final class IkeaBrowserDialog extends JDialog {
     private final JTextField searchField;
     private final JButton searchButton;
     private final JPanel resultsPanel;
+    private final JScrollPane resultsScrollPane;
     private final JLabel statusLabel;
+    private final JPanel pageNavigation;
+    private final JButton previousPageButton;
+    private final JButton nextPageButton;
+    private final JLabel pageLabel;
 
     private final ConcurrentHashMap<String, ImageIcon> iconCache = new ConcurrentHashMap<>();
+    private List<IkeaProduct> searchResults = Collections.emptyList();
+    private int currentPage;
 
     public IkeaBrowserDialog(Component parent, Home home, HomeController homeController) {
         super(SwingUtilities.getWindowAncestor(parent), "IKEA Browser", Dialog.ModalityType.MODELESS);
@@ -107,10 +116,21 @@ public final class IkeaBrowserDialog extends JDialog {
         resultsPanel = new JPanel();
         resultsPanel.setLayout(new GridLayout(0, COLUMNS, 8, 8));
         resultsPanel.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
-        JScrollPane scroll = new JScrollPane(resultsPanel);
-        scroll.getVerticalScrollBar().setUnitIncrement(16);
-        scroll.setPreferredSize(new Dimension(720, 520));
-        add(scroll, BorderLayout.CENTER);
+        resultsScrollPane = new JScrollPane(resultsPanel);
+        resultsScrollPane.getVerticalScrollBar().setUnitIncrement(16);
+        resultsScrollPane.setPreferredSize(new Dimension(720, 520));
+
+        previousPageButton = new JButton("Previous");
+        nextPageButton = new JButton("Next");
+        pageLabel = new JLabel("Page 0 of 0");
+        pageNavigation = new JPanel(new FlowLayout(FlowLayout.CENTER, 8, 4));
+        pageNavigation.add(previousPageButton);
+        pageNavigation.add(pageLabel);
+        pageNavigation.add(nextPageButton);
+        JPanel results = new JPanel(new BorderLayout());
+        results.add(resultsScrollPane, BorderLayout.CENTER);
+        results.add(pageNavigation, BorderLayout.SOUTH);
+        add(results, BorderLayout.CENTER);
 
         statusLabel = new JLabel(" ");
         statusLabel.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
@@ -142,6 +162,9 @@ public final class IkeaBrowserDialog extends JDialog {
         ActionListener doSearch = e -> startSearch();
         searchButton.addActionListener(doSearch);
         searchField.addActionListener(doSearch);
+        previousPageButton.addActionListener(e -> showPage(currentPage - 1));
+        nextPageButton.addActionListener(e -> showPage(currentPage + 1));
+        updatePageNavigation();
 
         // ESC closes; ENTER searches when focus is on country / language too.
         getRootPane().registerKeyboardAction(e -> dispose(),
@@ -171,6 +194,9 @@ public final class IkeaBrowserDialog extends JDialog {
 
         searchButton.setEnabled(false);
         statusLabel.setText("Searching for \"" + query + "\"…");
+        searchResults = Collections.emptyList();
+        currentPage = 0;
+        updatePageNavigation();
         resultsPanel.removeAll();
         resultsPanel.revalidate();
         resultsPanel.repaint();
@@ -187,16 +213,17 @@ public final class IkeaBrowserDialog extends JDialog {
                 try {
                     List<IkeaProduct> results = get();
                     if (results.isEmpty()) {
-                        statusLabel.setText("No results for \"" + query + "\"");
+                        if (IkeaProduct.isItemNo(query)) {
+                            statusLabel.setText("No online IKEA article found for \"" + query
+                                    + "\". It may be a store-only combination; search by product name instead.");
+                        } else {
+                            statusLabel.setText("No results for \"" + query + "\"");
+                        }
                         return;
                     }
-                    statusLabel.setText(results.size() + " variant(s). Each tile is a colour/size — "
-                            + "refine the search (e.g. \"kallax white\") to narrow.");
-                    for (IkeaProduct p : results) {
-                        resultsPanel.add(buildTile(p));
-                    }
-                    resultsPanel.revalidate();
-                    resultsPanel.repaint();
+                    searchResults = results;
+                    currentPage = 0;
+                    renderCurrentPage();
                 } catch (Exception e) {
                     Throwable cause = IkeaErrors.rootCause(e);
                     IkeaLog.error("Search failed for \"" + query + "\" (country="
@@ -208,6 +235,39 @@ public final class IkeaBrowserDialog extends JDialog {
                 }
             }
         }.execute();
+    }
+
+    private void showPage(int page) {
+        int pageCount = (searchResults.size() + RESULTS_PER_PAGE - 1) / RESULTS_PER_PAGE;
+        if (page < 0 || page >= pageCount) return;
+        currentPage = page;
+        renderCurrentPage();
+    }
+
+    private void renderCurrentPage() {
+        resultsPanel.removeAll();
+        int start = currentPage * RESULTS_PER_PAGE;
+        int end = Math.min(start + RESULTS_PER_PAGE, searchResults.size());
+        for (int i = start; i < end; i++) {
+            resultsPanel.add(buildTile(searchResults.get(i)));
+        }
+        resultsPanel.revalidate();
+        resultsPanel.repaint();
+        resultsScrollPane.getVerticalScrollBar().setValue(0);
+        updatePageNavigation();
+
+        int pageCount = (searchResults.size() + RESULTS_PER_PAGE - 1) / RESULTS_PER_PAGE;
+        statusLabel.setText(searchResults.size() + " variant(s). Each tile is a colour/size — "
+                + "refine the search (e.g. \"kallax white\") to narrow."
+                + (pageCount > 1 ? " Page " + (currentPage + 1) + " of " + pageCount + "." : ""));
+    }
+
+    private void updatePageNavigation() {
+        int pageCount = (searchResults.size() + RESULTS_PER_PAGE - 1) / RESULTS_PER_PAGE;
+        pageLabel.setText("Page " + (pageCount == 0 ? 0 : currentPage + 1) + " of " + pageCount);
+        previousPageButton.setEnabled(currentPage > 0);
+        nextPageButton.setEnabled(currentPage + 1 < pageCount);
+        pageNavigation.setVisible(pageCount > 1);
     }
 
     private JComponent buildTile(IkeaProduct p) {

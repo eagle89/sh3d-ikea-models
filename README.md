@@ -75,9 +75,17 @@ too.
 1. **Furniture → Import IKEA model…**
 2. (Optional) Set the **Country** and **Language** fields to match your
    local IKEA storefront (e.g. `gb` / `en`, `de` / `de`, `nl` / `nl`).
-3. Type a search query in the field and press **Enter**.
-4. The grid shows up to ~24 results. Click **Add to home** under any tile
-   and the piece drops into your home next to the camera.
+3. Type a product name (for example, `kallax white`) or an IKEA article
+   number (for example, `206.316.63` or `20631663`) in the search field
+   and press **Enter**.
+4. Results appear 24 at a time; use **Previous** and **Next** to browse
+   additional pages. Click **Add to home** under any tile and the piece
+   drops into your home next to the camera.
+
+Article-number search uses IKEA's online product catalog. Store-only
+combinations may not have an online article entry or a 3D model; if a code
+isn't found, search by product name to browse the available individual
+items.
 
 Note: not every IKEA product has a 3D model. If the API reports no model is
 available, the import dialog says so and nothing is added.

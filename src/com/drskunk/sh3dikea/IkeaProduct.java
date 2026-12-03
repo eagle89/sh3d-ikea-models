@@ -46,6 +46,6 @@ public final class IkeaProduct {
     }
 
     public static boolean isItemNo(String s) {
-        return s != null && s.matches("\\d{3}\\.?\\d{3}\\.?\\d{2}");
+        return s != null && s.matches("\\d{3}(?:[ .-]?\\d{3})(?:[ .-]?\\d{2})");
     }
 }

@@ -37,6 +37,7 @@ public final class IkeaApiClient {
     private static final String USER_AGENT =
             "Sweet Home 3D IKEA Browser ( https://github.com/drskunk/sh3d-ikea-models/ )";
     private static final int TIMEOUT_MS = 15000;
+    private static final int MAX_SEARCH_RESULTS = 500;
 
     /**
      * Hosts whose TLS handshake failed because this JRE lacks EC crypto;
@@ -54,15 +55,16 @@ public final class IkeaApiClient {
     }
 
     public List<IkeaProduct> search(String query) throws IOException {
+        boolean itemNoQuery = IkeaProduct.isItemNo(query);
         Map<String, String> params = new LinkedHashMap<>();
         params.put("types", "PRODUCT");
-        params.put("q", query);
+        params.put("q", itemNoQuery ? IkeaProduct.compactItemNo(query) : query);
         params.put("c", "sr");
         params.put("v", "20210322");
-        if (IkeaProduct.isItemNo(query)) {
+        if (itemNoQuery) {
             params.put("size", "1");
         } else {
-            params.put("size", "24");
+            params.put("size", String.valueOf(MAX_SEARCH_RESULTS));
             params.put("autocorrect", "true");
             params.put("subcategories-style", "tree-navigation");
         }
@@ -91,6 +93,8 @@ public final class IkeaApiClient {
             String mainImageUrl = Json.asString(p.get("mainImageUrl"));
             String pipUrl = Json.asString(p.get("pipUrl"));
             if (itemNo == null || mainImageUrl == null || pipUrl == null) continue;
+            if (itemNoQuery && !IkeaProduct.compactItemNo(itemNo)
+                    .equals(IkeaProduct.compactItemNo(query))) continue;
 
             List<IkeaProduct.ProductColor> colors = new ArrayList<>();
             List<Object> rawColors = Json.asArray(p.get("colors"));
